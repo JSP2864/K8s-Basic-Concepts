@@ -1,0 +1,49 @@
+# ─────────────────────────────────────────────────────────────
+# Namespace — a virtual cluster inside your cluster
+# ─────────────────────────────────────────────────────────────
+#
+# WHY:
+#   Without namespaces, everything piles into "default". A real cluster
+#   has many teams, environments (dev/staging/prod), and apps. Namespaces
+#   give you:
+#     • a NAME SCOPE — two Deployments can both be called "learn-app" as
+#       long as they live in different namespaces
+#     • RBAC boundaries — grant a team access to only their namespace
+#     • quota boundaries — cap CPU/memory/object counts per namespace
+#     • a tidy way to delete an entire environment: `kubectl delete ns dev`
+#
+# WHAT IT DOES *NOT* DO:
+#   • It's NOT a network boundary. By default, Pods in any namespace can
+#     reach Pods in any other namespace. Use NetworkPolicy for isolation.
+#   • Cluster-scoped objects (Nodes, PersistentVolumes, StorageClasses,
+#     ClusterRoles) live OUTSIDE namespaces.
+#
+# CROSS-NAMESPACE DNS:
+#   Same namespace:   http://learn-app-svc
+#   Other namespace:  http://learn-app-svc.dev.svc.cluster.local
+#                                       ^^^ namespace name
+#
+# TRY IT:
+#   kubectl apply -f k8s/config/namespace.yml
+#   kubectl get ns                                    # list all namespaces
+#
+#   # Deploy something INTO this namespace:
+#   kubectl apply -f k8s/workloads/deployment.yml -n learn
+#   kubectl get pods -n learn                          # only learn ns
+#   kubectl get pods --all-namespaces                  # everywhere
+#
+#   # Make your shell stick to a namespace (no more -n flag):
+#   kubectl config set-context --current --namespace=learn
+#   kubectl config view --minify | grep namespace      # confirm
+#
+#   # Delete everything in that ns in one shot:
+#   kubectl delete ns learn
+# ─────────────────────────────────────────────────────────────
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: learn
+  labels:
+    purpose: k8s-learning
+    env: dev

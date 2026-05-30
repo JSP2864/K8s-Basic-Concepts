@@ -1,0 +1,12 @@
+{
+  "name": "k8s-docs",
+  "version": "1.0.0",
+  "description": "K8s on Mac — interactive learning docs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

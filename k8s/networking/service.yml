@@ -1,0 +1,67 @@
+# ─────────────────────────────────────────────────────────────
+# Service — one stable address for a set of Pods
+# ─────────────────────────────────────────────────────────────
+#
+# WHY:
+#   Pod IPs change every time a Pod is recreated (crash, scale, rolling
+#   update). You can't reach Pods reliably by IP. A Service gives you:
+#     • a stable virtual IP (ClusterIP) and DNS name
+#     • automatic load-balancing across all matching Pods
+#     • a way to expose Pods outside the cluster (NodePort, LoadBalancer)
+#
+# HOW IT FINDS PODS:
+#   Same pattern as ReplicaSet — a label `selector`. ANY Pod with those
+#   labels (regardless of which Deployment created it) becomes a backend.
+#   No `template` here — a Service doesn't create Pods, it just routes
+#   traffic to existing ones.
+#
+# SERVICE TYPES (set via spec.type):
+#   ClusterIP    (default) — internal cluster-only address. Other Pods
+#                hit it via DNS: learn-app-svc.default.svc.cluster.local
+#   NodePort     — opens a static port (30000-32767) on every node's IP.
+#                  Reach it from outside: <any-node-ip>:30080
+#   LoadBalancer — provisions a cloud LB (AWS ELB, GCP LB, etc.). On
+#                  minikube, behaves like NodePort + `minikube tunnel`.
+#   ExternalName — DNS CNAME alias. Niche; skip for now.
+#
+# TRY IT (with the Deployment already applied):
+#   kubectl apply -f k8s/networking/service.yml
+#   kubectl get svc learn-app-svc
+#   kubectl get endpoints learn-app-svc          # the actual Pod IPs behind it
+#
+#   # From inside the cluster:
+#   kubectl run tmp --rm -it --image=busybox -- sh
+#   wget -qO- http://learn-app-svc:80            # hits one of the 3 pods
+#
+#   # From outside (minikube):
+#   minikube service learn-app-svc --url
+#
+#   kubectl delete -f k8s/networking/service.yml
+# ─────────────────────────────────────────────────────────────
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: learn-app-svc
+  namespace: learn          # must match the Deployment's namespace (Pods can only be selected within same ns)
+  labels:
+    app: learn-app
+
+spec:
+  # NodePort opens a static port on EVERY node's IP, so you can hit the
+  # Service from outside the cluster (e.g. your browser). Internally it
+  # still gets a ClusterIP too — NodePort is a superset of ClusterIP.
+  type: NodePort
+
+  # Which Pods receive traffic. Matches any Pod with this label,
+  # whether it came from a Deployment, ReplicaSet, or bare Pod.
+  selector:
+    app: learn-app
+
+  ports:
+    - name: http
+      port: 80              # ClusterIP port (in-cluster clients hit this)
+      targetPort: 3000      # port on the Pod (where the app actually listens)
+      nodePort: 30080       # port on the NODE (browser hits <node-ip>:30080)
+                            # Must be in 30000-32767. Omit to let K8s pick.
+      protocol: TCP

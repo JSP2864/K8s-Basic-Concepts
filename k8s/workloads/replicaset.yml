@@ -1,0 +1,56 @@
+# ─────────────────────────────────────────────────────────────
+# ReplicaSet — keeps N copies of a Pod running
+# ─────────────────────────────────────────────────────────────
+#
+# WHY:
+#   A bare Pod (see ./pod.yml) is fragile — if it dies, it stays dead.
+#   A ReplicaSet watches its Pods and recreates any that crash, get
+#   deleted, or land on a failed node. It guarantees a desired count.
+#
+# HOW IT FINDS ITS PODS:
+#   The `selector` matches labels on Pods. Any Pod with those labels is
+#   "owned" by this ReplicaSet. The `template` is the blueprint used to
+#   create new Pods when the count drops below `replicas`.
+#
+# YOU USUALLY DON'T WRITE THESE DIRECTLY:
+#   In real life you use a Deployment, which creates ReplicaSets for you
+#   and adds rolling updates / rollbacks on top. ReplicaSet is the layer
+#   underneath — worth understanding before jumping to Deployment.
+#
+# TRY IT:
+#   kubectl apply -f k8s/workloads/replicaset.yml
+#   kubectl get rs
+#   kubectl get pods -l app=learn-app          # see the 3 pods
+#   kubectl delete pod -l app=learn-app        # delete one
+#   kubectl get pods -l app=learn-app          # a new one appears!
+#   kubectl delete -f k8s/workloads/replicaset.yml
+# ─────────────────────────────────────────────────────────────
+
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: learn-app-rs
+  labels:
+    app: learn-app
+
+spec:
+  # Desired number of pod copies. Change this and re-apply to scale.
+  replicas: 3
+
+  # Tells the ReplicaSet which Pods belong to it.
+  # MUST match the labels in template.metadata.labels below.
+  selector:
+    matchLabels:
+      app: learn-app
+
+  # Pod template — the blueprint used to create new Pods.
+  template:
+    metadata:
+      labels:
+        app: learn-app          # must match selector above
+    spec:
+      containers:
+        - name: myapp-container
+          image: learn-app:1.0.0
+          ports:
+            - containerPort: 3000

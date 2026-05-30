@@ -1,0 +1,75 @@
+# ─────────────────────────────────────────────────────────────
+# Deployment — manages a ReplicaSet, adds rolling updates + rollbacks
+# ─────────────────────────────────────────────────────────────
+#
+# WHY:
+#   A ReplicaSet keeps N pods alive but is dumb about CHANGES.
+#   Change the image in a ReplicaSet → existing Pods keep running the
+#   old image; only newly-created Pods get the new one. There's no
+#   safe, automated way to roll the change out.
+#
+#   A Deployment fixes that. It owns a ReplicaSet. When you change the
+#   Pod template, the Deployment creates a NEW ReplicaSet with the new
+#   template, gradually scales it up while scaling the old one down,
+#   and keeps the old one around (scaled to 0) so you can roll back.
+#
+# THE STACK:
+#   Deployment  →  ReplicaSet  →  Pods
+#   (you write)   (auto-made)    (auto-made)
+#
+# YOU ALMOST ALWAYS WRITE DEPLOYMENTS, NOT REPLICASETS.
+#
+# TRY IT:
+#   kubectl apply -f k8s/workloads/deployment.yml
+#   kubectl get deploy,rs,pods -l app=learn-app   # see all 3 layers
+#
+#   # Trigger a rolling update by changing the image:
+#   kubectl set image deploy/learn-app-deploy myapp-container=learn-app:1.1.0
+#   kubectl rollout status deploy/learn-app-deploy
+#   kubectl get rs -l app=learn-app               # old RS scaled to 0, new RS at 3
+#
+#   # Roll back:
+#   kubectl rollout undo deploy/learn-app-deploy
+#   kubectl rollout history deploy/learn-app-deploy
+#
+#   kubectl delete -f k8s/workloads/deployment.yml
+# ─────────────────────────────────────────────────────────────
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: learn-app-deploy
+  namespace: learn          # apply ../config/namespace.yml first; otherwise drop this line to use 'default'
+  labels:
+    app: learn-app
+
+spec:
+  replicas: 3
+
+  # Same selector/template pairing as ReplicaSet — for the same reason.
+  # The Deployment uses this to find the ReplicaSet(s) it owns.
+  selector:
+    matchLabels:
+      app: learn-app
+
+  # How updates roll out. RollingUpdate is the default and almost always
+  # what you want. The other option is Recreate (kill all, then create
+  # all — causes downtime, only for apps that can't run two versions
+  # at once, like ones holding an exclusive DB lock).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1   # how many old Pods can be down during update
+      maxSurge: 1         # how many extra new Pods can exist above replicas
+
+  # Pod blueprint — identical structure to ReplicaSet's template.
+  template:
+    metadata:
+      labels:
+        app: learn-app          # must match selector above
+    spec:
+      containers:
+        - name: myapp-container
+          image: learn-app:1.0.0
+          ports:
+            - containerPort: 3000

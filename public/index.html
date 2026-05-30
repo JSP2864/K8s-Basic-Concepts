@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>K8s on Mac — Learning Guide</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- React via CDN — no build step needed -->
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    // ── Data ──────────────────────────────────────────────────────
+    const steps = [
+      {
+        id: 0,
+        title: "Prerequisites",
+        icon: "🛠️",
+        status: "done",
+        summary: "Get your Mac ready before touching Kubernetes.",
+        content: [
+          {
+            type: "text",
+            value: "Make sure the following are in place before starting:"
+          },
+          {
+            type: "list",
+            items: [
+              "macOS 12+ (Monterey or later recommended)",
+              "Homebrew installed → https://brew.sh",
+              "At least 8 GB RAM free (minikube needs ~4 GB)",
+              "Docker Desktop installed and running"
+            ]
+          },
+          {
+            type: "tip",
+            value: "Run `system_profiler SPHardwareDataType | grep Memory` to check your RAM."
+          }
+        ]
+      },
+      {
+        id: 1,
+        title: "Install Tools",
+        icon: "📦",
+        status: "active",
+        summary: "Install kubectl and minikube via Homebrew.",
+        content: [
+          {
+            type: "text",
+            value: "Install the two core tools you need to work with Kubernetes locally:"
+          },
+          {
+            type: "code",
+            label: "Install kubectl & minikube",
+            value: `# Kubernetes CLI
+brew install kubectl
+
+# Local K8s cluster runner
+brew install minikube
+
+# Verify both are installed
+kubectl version --client
+minikube version`
+          },
+          {
+            type: "tip",
+            value: "Expected output: kubectl shows 'Client Version: v1.x.x' and minikube shows 'minikube version: v1.x.x'."
+          }
+        ]
+      },
+      {
+        id: 2,
+        title: "Start Your First Cluster",
+        icon: "🚀",
+        status: "pending",
+        summary: "Spin up a local Kubernetes cluster with minikube.",
+        content: [
+          {
+            type: "text",
+            value: "Start a local cluster using the Docker driver (recommended on Mac):"
+          },
+          {
+            type: "code",
+            label: "Start minikube",
+            value: `# Start cluster with Docker driver
+minikube start --driver=docker
+
+# Check cluster status
+minikube status
+
+# View nodes in the cluster
+kubectl get nodes`
+          },
+          {
+            type: "tip",
+            value: "First start downloads a ~500 MB image — this takes a few minutes."
+          }
+        ]
+      },
+      {
+        id: 3,
+        title: "Deploy an App",
+        icon: "🐳",
+        status: "pending",
+        summary: "Build this Docker image and deploy it to your cluster.",
+        content: [
+          {
+            type: "text",
+            value: "Build the Docker image from this project and deploy it as a K8s Deployment:"
+          },
+          {
+            type: "code",
+            label: "Build & load the image",
+            value: `# Point Docker CLI to minikube's daemon
+eval $(minikube docker-env)
+
+# Build the image
+docker build -t k8s-demo-app:v1 .`
+          },
+          {
+            type: "code",
+            label: "Create a Deployment",
+            value: `kubectl create deployment k8s-demo \\
+  --image=k8s-demo-app:v1 \\
+  --image-pull-policy=Never
+
+# Watch the pod come up
+kubectl get pods -w`
+          }
+        ]
+      },
+      {
+        id: 4,
+        title: "Expose via Service",
+        icon: "🌐",
+        status: "pending",
+        summary: "Make the app reachable from your browser.",
+        content: [
+          {
+            type: "code",
+            label: "Expose the Deployment",
+            value: `kubectl expose deployment k8s-demo \\
+  --type=NodePort --port=3000
+
+# Get the URL
+minikube service k8s-demo --url`
+          },
+          {
+            type: "tip",
+            value: "Open the printed URL in your browser — you should see this docs app!"
+          }
+        ]
+      },
+      {
+        id: 5,
+        title: "Scale & Update",
+        icon: "⚖️",
+        status: "pending",
+        summary: "Scale replicas and roll out a new image version.",
+        content: [
+          {
+            type: "code",
+            label: "Scale to 3 replicas",
+            value: `kubectl scale deployment k8s-demo --replicas=3
+kubectl get pods`
+          },
+          {
+            type: "code",
+            label: "Rolling update to v2",
+            value: `docker build -t k8s-demo-app:v2 .
+kubectl set image deployment/k8s-demo k8s-demo=k8s-demo-app:v2
+kubectl rollout status deployment/k8s-demo`
+          }
+        ]
+      },
+      {
+        id: 6,
+        title: "ConfigMaps & Secrets",
+        icon: "🔐",
+        status: "pending",
+        summary: "Manage config and sensitive data the K8s way.",
+        content: [
+          {
+            type: "code",
+            label: "Create a ConfigMap",
+            value: `kubectl create configmap app-config \\
+  --from-literal=APP_ENV=production \\
+  --from-literal=LOG_LEVEL=info
+
+kubectl describe configmap app-config`
+          },
+          {
+            type: "code",
+            label: "Create a Secret",
+            value: `kubectl create secret generic app-secret \\
+  --from-literal=DB_PASSWORD=supersecret
+
+kubectl get secret app-secret -o yaml`
+          }
+        ]
+      },
+      {
+        id: 7,
+        title: "Persistent Storage",
+        icon: "💾",
+        status: "pending",
+        summary: "Attach a PersistentVolume so data survives pod restarts.",
+        content: [
+          {
+            type: "text",
+            value: "We'll create a PersistentVolumeClaim (PVC) and mount it into the pod — content added when you reach this step."
+          }
+        ]
+      },
+      {
+        id: 8,
+        title: "Ingress & Networking",
+        icon: "🔀",
+        status: "pending",
+        summary: "Route external traffic with an Ingress controller.",
+        content: [
+          {
+            type: "text",
+            value: "Enable the nginx ingress addon and create routing rules — content added when you reach this step."
+          }
+        ]
+      }
+    ];
+
+    // ── K8s components we've learned ──────────────────────────────
+    const components = [
+      {
+        id: "pod",
+        name: "Pod",
+        icon: "📦",
+        category: "Workloads",
+        status: "done",
+        tagline: "The smallest deployable unit — one or more containers sharing a network and storage.",
+        why: "Everything in Kubernetes ultimately runs in a Pod. But a bare Pod is mortal: if it dies, it stays dead. You wrap it in a controller.",
+        keyPoints: [
+          "One IP per Pod, shared by all containers in it",
+          "All containers in a Pod run on the same node",
+          "Pods are mortal — nothing recreates them automatically",
+          "Almost never written directly in production"
+        ],
+        manifest: `apiVersion: v1
+kind: Pod
+metadata:
+  name: learn-app-pod
+  labels:
+    app: learn-app
+
+spec:
+  containers:
+    - name: myapp-container
+      image: learn-app:1.0.0`
+      },
+      {
+        id: "replicaset",
+        name: "ReplicaSet",
+        icon: "🔁",
+        category: "Workloads",
+        status: "done",
+        tagline: "Keeps N copies of a Pod alive — only cares about the count.",
+        why: "Solves the 'Pods die and stay dead' problem. Watches its Pods by label selector and creates replacements when count drops below desired.",
+        keyPoints: [
+          "Finds its Pods via label selector — no labels = invisible",
+          "Only cares about the NUMBER of matching Pods, nothing else",
+          "Dumb about changes — won't roll out image updates safely",
+          "You usually don't write these — Deployments create them for you"
+        ],
+        manifest: `apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: learn-app-rs
+  labels:
+    app: learn-app
+
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: learn-app
+  template:
+    metadata:
+      labels:
+        app: learn-app
+    spec:
+      containers:
+        - name: myapp-container
+          image: learn-app:1.0.0
+          ports:
+            - containerPort: 3000`
+      },
+      {
+        id: "deployment",
+        name: "Deployment",
+        icon: "🚀",
+        category: "Workloads",
+        status: "done",
+        tagline: "Manages a ReplicaSet, adds rolling updates and rollbacks.",
+        why: "What you actually write in production. Deployment → ReplicaSet → Pods. Changing the template triggers a graceful rolling update; old ReplicaSet stays around (at 0) for instant rollback.",
+        keyPoints: [
+          "Deployment ⊃ ReplicaSet ⊃ Pod (Deployment is a superset)",
+          "strategy.type: RollingUpdate (default) or Recreate (downtime)",
+          "maxUnavailable + maxSurge tune the rollout pace",
+          "kubectl rollout undo for instant rollback"
+        ],
+        manifest: `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: learn-app-deploy
+  namespace: learn
+  labels:
+    app: learn-app
+
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: learn-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: learn-app
+    spec:
+      containers:
+        - name: myapp-container
+          image: learn-app:1.0.0
+          ports:
+            - containerPort: 3000`
+      },
+      {
+        id: "service",
+        name: "Service",
+        icon: "🌐",
+        category: "Networking",
+        status: "done",
+        tagline: "One stable address for a set of Pods, with load balancing built in.",
+        why: "Pod IPs change every restart. A Service gives a fixed IP + DNS name that always points to the current matching Pods. NodePort type exposes it to your browser via <node-ip>:30080.",
+        keyPoints: [
+          "Finds Pods via label selector — no template, just routes traffic",
+          "ClusterIP (internal) ⊂ NodePort (node-level) ⊂ LoadBalancer (cloud)",
+          "port = Service port · targetPort = Pod port · nodePort = external port",
+          "Endpoints object holds the actual Pod IPs (auto-maintained)"
+        ],
+        manifest: `apiVersion: v1
+kind: Service
+metadata:
+  name: learn-app-svc
+  namespace: learn
+  labels:
+    app: learn-app
+
+spec:
+  type: NodePort
+  selector:
+    app: learn-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
+      nodePort: 30080
+      protocol: TCP`
+      },
+      {
+        id: "namespace",
+        name: "Namespace",
+        icon: "🗂️",
+        category: "Config",
+        status: "done",
+        tagline: "A virtual cluster — a scope for names, RBAC, and quotas.",
+        why: "Without namespaces, everything piles into 'default'. Namespaces let you separate dev/staging/prod, give teams their own sandbox, scope permissions, and delete an entire environment with one command.",
+        keyPoints: [
+          "Name scope — same Deployment name allowed in different namespaces",
+          "RBAC + ResourceQuota apply per namespace",
+          "kubectl delete ns <name> wipes everything inside it",
+          "NOT a network boundary — Pods can still talk across namespaces (use NetworkPolicy)",
+          "Cluster-scoped objects (Nodes, PVs) live OUTSIDE any namespace"
+        ],
+        manifest: `apiVersion: v1
+kind: Namespace
+metadata:
+  name: learn
+  labels:
+    purpose: k8s-learning
+    env: dev`
+      }
+    ];
+
+    // ── Components ────────────────────────────────────────────────
+
+    function CopyButton({ text }) {
+      const [copied, setCopied] = useState(false);
+      const copy = () => {
+        navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      };
+      return (
+        <button className="copy-btn" onClick={copy}>
+          {copied ? "✓ Copied" : "Copy"}
+        </button>
+      );
+    }
+
+    function CodeBlock({ label, value }) {
+      return (
+        <div className="code-block">
+          {label && <div className="code-label">{label}</div>}
+          <div className="code-header">
+            <CopyButton text={value} />
+          </div>
+          <pre><code>{value}</code></pre>
+        </div>
+      );
+    }
+
+    function StepContent({ content }) {
+      return (
+        <div className="step-body">
+          {content.map((block, i) => {
+            if (block.type === "text") return <p key={i}>{block.value}</p>;
+            if (block.type === "list") return (
+              <ul key={i}>
+                {block.items.map((item, j) => <li key={j}>{item}</li>)}
+              </ul>
+            );
+            if (block.type === "code") return <CodeBlock key={i} {...block} />;
+            if (block.type === "tip") return (
+              <div key={i} className="tip">
+                <span className="tip-icon">💡</span> {block.value}
+              </div>
+            );
+            return null;
+          })}
+        </div>
+      );
+    }
+
+    function StepCard({ step, isOpen, onToggle }) {
+      const statusClass = `status-${step.status}`;
+      return (
+        <div className={`step-card ${step.status} ${isOpen ? "open" : ""}`}>
+          <button className="step-header" onClick={onToggle}>
+            <div className="step-left">
+              <span className="step-icon">{step.icon}</span>
+              <div className="step-meta">
+                <span className="step-number">Step {step.id}</span>
+                <span className="step-title">{step.title}</span>
+                <span className="step-summary">{step.summary}</span>
+              </div>
+            </div>
+            <div className="step-right">
+              <span className={`badge ${statusClass}`}>
+                {step.status === "done" ? "✓ Done" : step.status === "active" ? "▶ Current" : "Pending"}
+              </span>
+              <span className="chevron">{isOpen ? "▲" : "▼"}</span>
+            </div>
+          </button>
+          {isOpen && <StepContent content={step.content} />}
+        </div>
+      );
+    }
+
+    function ComponentCard({ comp, isOpen, onToggle }) {
+      return (
+        <div className={`comp-card ${comp.status} ${isOpen ? "open" : ""}`}>
+          <button className="comp-header" onClick={onToggle}>
+            <div className="comp-left">
+              <span className="comp-icon">{comp.icon}</span>
+              <div className="comp-meta">
+                <span className="comp-category">{comp.category}</span>
+                <span className="comp-name">{comp.name}</span>
+                <span className="comp-tagline">{comp.tagline}</span>
+              </div>
+            </div>
+            <div className="comp-right">
+              <span className="badge status-done">✓ Learned</span>
+              <span className="chevron">{isOpen ? "▲" : "▼"}</span>
+            </div>
+          </button>
+          {isOpen && (
+            <div className="comp-body">
+              <p className="comp-why"><strong>Why it exists:</strong> {comp.why}</p>
+              <div className="comp-points">
+                <div className="comp-points-label">Key points</div>
+                <ul>{comp.keyPoints.map((p, i) => <li key={i}>{p}</li>)}</ul>
+              </div>
+              <CodeBlock label="Manifest" value={comp.manifest} />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function ComponentsView() {
+      const [openId, setOpenId] = useState("pod");
+      return (
+        <div className="comps-list">
+          <div className="comps-intro">
+            <h2>Components learned so far</h2>
+            <p>Each card below is a Kubernetes component you've covered, with the manifest you actually wrote and the key concepts in plain English.</p>
+          </div>
+          {components.map(comp => (
+            <ComponentCard
+              key={comp.id}
+              comp={comp}
+              isOpen={openId === comp.id}
+              onToggle={() => setOpenId(openId === comp.id ? null : comp.id)}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    function TabNav({ view, onChange }) {
+      return (
+        <nav className="tab-nav">
+          <button
+            className={`tab ${view === "guide" ? "active" : ""}`}
+            onClick={() => onChange("guide")}
+          >
+            📋 Setup Guide
+          </button>
+          <button
+            className={`tab ${view === "components" ? "active" : ""}`}
+            onClick={() => onChange("components")}
+          >
+            🧩 Components
+          </button>
+        </nav>
+      );
+    }
+
+    function ProgressBar() {
+      const done = steps.filter(s => s.status === "done").length;
+      const pct = Math.round((done / steps.length) * 100);
+      return (
+        <div className="progress-wrap">
+          <div className="progress-info">
+            <span>{done} of {steps.length} steps complete</span>
+            <span>{pct}%</span>
+          </div>
+          <div className="progress-bar">
+            <div className="progress-fill" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [openStep, setOpenStep] = useState(1);
+      const [view, setView] = useState("guide");
+
+      return (
+        <div className="app">
+          <header className="header">
+            <div className="header-inner">
+              <div className="logo">
+                <span className="logo-icon">☸</span>
+                <div>
+                  <h1>Kubernetes Basic Concepts</h1>
+                  <p>{view === "guide" ? "Step-by-step local setup guide" : "K8s components learning log"}</p>
+                </div>
+              </div>
+              {view === "guide" && <ProgressBar />}
+            </div>
+            <div className="tab-nav-wrap">
+              <TabNav view={view} onChange={setView} />
+            </div>
+          </header>
+
+          <main className="main">
+            {view === "guide" ? (
+              <div className="steps-list">
+                {steps.map(step => (
+                  <StepCard
+                    key={step.id}
+                    step={step}
+                    isOpen={openStep === step.id}
+                    onToggle={() => setOpenStep(openStep === step.id ? null : step.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <ComponentsView />
+            )}
+          </main>
+
+          <footer className="footer">
+            Built to learn K8s — updated step by step 🚀
+          </footer>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
